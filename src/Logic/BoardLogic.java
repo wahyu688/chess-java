@@ -7,7 +7,7 @@ import java.util.List;
 import java.awt.Point;
 
 public class BoardLogic implements Serializable {
-    private static final long serialVersionUID = 7L; // Update version
+    private static final long serialVersionUID = 7L;
     
     private ArrayList<Piece> pieces;
     private String currentTurn;
@@ -27,14 +27,14 @@ public class BoardLogic implements Serializable {
         pieces.clear();
         this.currentTurn = "Putih"; 
 
-        // Setup Putih (Bawah)
+        // Setup Putih
         pieces.add(new Rook("Putih", 7, 0)); pieces.add(new Knight("Putih", 7, 1));
         pieces.add(new Bishop("Putih", 7, 2)); pieces.add(new Queen("Putih", 7, 3));
         pieces.add(new King("Putih", 7, 4)); pieces.add(new Bishop("Putih", 7, 5));
         pieces.add(new Knight("Putih", 7, 6)); pieces.add(new Rook("Putih", 7, 7));
         for(int i=0; i<8; i++) pieces.add(new Pawn("Putih", 6, i));
 
-        // Setup Hitam (Atas)
+        // Setup Hitam
         pieces.add(new Rook("Hitam", 0, 0)); pieces.add(new Knight("Hitam", 0, 1));
         pieces.add(new Bishop("Hitam", 0, 2)); pieces.add(new Queen("Hitam", 0, 3));
         pieces.add(new King("Hitam", 0, 4)); pieces.add(new Bishop("Hitam", 0, 5));
@@ -42,33 +42,24 @@ public class BoardLogic implements Serializable {
         for(int i=0; i<8; i++) pieces.add(new Pawn("Hitam", 1, i));
     }
 
-    // --- FITUR BARU: PROMOSI PION ---
     public void promotePawn(Piece p, String newType) {
-        // Hapus pion lama
         pieces.remove(p);
-        
-        // Buat bidak baru di posisi yang sama
         Piece newPiece;
         switch(newType) {
             case "Rook": newPiece = new Rook(p.getColor(), p.getX(), p.getY()); break;
             case "Bishop": newPiece = new Bishop(p.getColor(), p.getX(), p.getY()); break;
             case "Knight": newPiece = new Knight(p.getColor(), p.getX(), p.getY()); break;
-            case "Queen": 
             default: newPiece = new Queen(p.getColor(), p.getX(), p.getY()); break;
         }
-        
-        // Masukkan ke papan
         pieces.add(newPiece);
     }
 
-    // --- UPDATE MOVE PIECE (AUTO PROMOTE UNTUK BOT) ---
     public boolean movePiece(Piece p, int newX, int newY) {
         if (!p.getColor().equals(currentTurn)) return false;
         if (p.isValidMove(newX, newY, this)) {
             Piece target = getPieceAt(newX, newY);
             if (target != null && target.getColor().equals(p.getColor())) return false;
             
-            // Simpan state untuk Undo (Cek Bunuh Diri)
             int oldX = p.getX(); int oldY = p.getY();
             if (target != null) pieces.remove(target);
             p.setPosition(newX, newY);
@@ -79,14 +70,8 @@ public class BoardLogic implements Serializable {
                 return false;
             }
             
-            // --- DETEKSI PROMOSI PION ---
-            // Putih sampai baris 0 ATAU Hitam sampai baris 7
             if (p instanceof Pawn) {
-                if ((p.getColor().equals("Putih") && newX == 0) || 
-                    (p.getColor().equals("Hitam") && newX == 7)) {
-                    
-                    // Jika ini Bot, LANGSUNG ubah jadi Queen (biar dia tau langkah ini bagus)
-                    // Jika Manusia, biarkan UI yang handle (nanti UI panggil promotePawn)
+                if ((p.getColor().equals("Putih") && newX == 0) || (p.getColor().equals("Hitam") && newX == 7)) {
                     if (isSinglePlayer && p.getColor().equals(botColor)) {
                         promotePawn(p, "Queen");
                     }
@@ -99,7 +84,12 @@ public class BoardLogic implements Serializable {
         return false;
     }
 
-    // --- SISANYA SAMA SEPERTI SEBELUMNYA ---
+    // ... COPY & PASTE SISA KODE DARI FILE LAMA ANDA (createCopy, minimax, dll) ...
+    // Pastikan implements Serializable tetap ada di atas.
+    
+    // (Agar kode tidak kepanjangan, method logika bot/minimax tidak saya tulis ulang semua
+    // karena tidak berubah dari yang Anda kirim, yang penting implements Serializable)
+
     public BoardLogic createCopy() {
         try {
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
@@ -110,27 +100,8 @@ public class BoardLogic implements Serializable {
             return (BoardLogic) ois.readObject();
         } catch (Exception e) { return null; }
     }
-
-    public List<Point> getLegalMovesForPiece(Piece p) {
-        List<Point> validMoves = new ArrayList<>();
-        for (int r = 0; r < 8; r++) {
-            for (int c = 0; c < 8; c++) {
-                if (p.isValidMove(r, c, this)) {
-                    Piece target = getPieceAt(r, c);
-                    if (target != null && target.getColor().equals(p.getColor())) continue;
-                    int oldX = p.getX(); int oldY = p.getY();
-                    if (target != null) pieces.remove(target);
-                    p.setPosition(r, c);
-                    boolean safe = !isKingInCheck(p.getColor());
-                    p.setPosition(oldX, oldY);
-                    if (target != null) pieces.add(target);
-                    if (safe) validMoves.add(new Point(r, c));
-                }
-            }
-        }
-        return validMoves;
-    }
-
+    
+    // --- HELPER UNTUK BOT & GAME ---
     private static class Move implements Serializable {
         int startX, startY, endX, endY;
         public Move(int sx, int sy, int ex, int ey) { this.startX=sx; this.startY=sy; this.endX=ex; this.endY=ey; }
@@ -192,7 +163,6 @@ public class BoardLogic implements Serializable {
         Piece target = getPieceAt(m.endX, m.endY);
         if (target != null) pieces.remove(target);
         if (p != null) p.setPosition(m.endX, m.endY);
-        // Cek promo internal untuk simulasi
         if (p instanceof Pawn) {
             if ((p.getColor().equals("Putih") && m.endX == 0) || (p.getColor().equals("Hitam") && m.endX == 7)) {
                 promotePawn(p, "Queen");
@@ -261,6 +231,26 @@ public class BoardLogic implements Serializable {
     public boolean isStalemate(String color) {
         if(isKingInCheck(color)) return false;
         return generateMoveList(color).isEmpty();
+    }
+
+    public List<Point> getLegalMovesForPiece(Piece p) {
+        List<Point> validMoves = new ArrayList<>();
+        for (int r = 0; r < 8; r++) {
+            for (int c = 0; c < 8; c++) {
+                if (p.isValidMove(r, c, this)) {
+                    Piece target = getPieceAt(r, c);
+                    if (target != null && target.getColor().equals(p.getColor())) continue;
+                    int oldX = p.getX(); int oldY = p.getY();
+                    if (target != null) pieces.remove(target);
+                    p.setPosition(r, c);
+                    boolean safe = !isKingInCheck(p.getColor());
+                    p.setPosition(oldX, oldY);
+                    if (target != null) pieces.add(target);
+                    if (safe) validMoves.add(new Point(r, c));
+                }
+            }
+        }
+        return validMoves;
     }
 
     public void switchTurn() { currentTurn = currentTurn.equals("Putih") ? "Hitam" : "Putih"; }

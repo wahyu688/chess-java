@@ -15,7 +15,6 @@ public class ChessFrame extends JFrame {
     private LoadGamePanel loadGamePanel;
     private GameModePanel gameModePanel;
     private DifficultyPanel difficultyPanel;
-    private BoardSelectionPanel boardSelectionPanel;
     private JMenuBar gameMenuBar;
 
     private String tempGameName;
@@ -24,26 +23,34 @@ public class ChessFrame extends JFrame {
 
     public ChessFrame() {
         setTitle("Chess Game (Java OOP)");
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        
+        // Mencegah close langsung, panggil logic kita
+        setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE); 
+        
         setSize(800, 850);
         setLocationRelativeTo(null);
+
+        // Listener tombol X
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowClosing(java.awt.event.WindowEvent e) {
+                handleExitOrMenu("EXIT");
+            }
+        });
 
         cardLayout = new CardLayout();
         mainContainer = new JPanel(cardLayout);
 
-        // UPDATE: BoardPanel sekarang menerima "this" (ChessFrame)
+        // Init Panel
         boardPanel = new BoardPanel(this);
-        
         menuPanel = new MainMenuPanel(this);
         loadGamePanel = new LoadGamePanel(this);
         gameModePanel = new GameModePanel(this);
         difficultyPanel = new DifficultyPanel(this);
-        boardSelectionPanel = new BoardSelectionPanel(this);
 
         mainContainer.add(menuPanel, "MENU");
         mainContainer.add(gameModePanel, "MODE");
         mainContainer.add(difficultyPanel, "DIFF");
-        mainContainer.add(boardSelectionPanel, "BOARD_SELECT");
         mainContainer.add(boardPanel, "GAME");
         mainContainer.add(loadGamePanel, "LOAD");
 
@@ -57,7 +64,7 @@ public class ChessFrame extends JFrame {
         setVisible(true);
     }
 
-    // ... (Navigation Methods TETAP SAMA seperti sebelumnya) ...
+    // --- NAVIGATION ---
     public void setTempGameName(String name) { this.tempGameName = name; }
     public void showGameModeScreen() { gameMenuBar.setVisible(false); cardLayout.show(mainContainer, "MODE"); }
     public void showDifficultyScreen() { gameMenuBar.setVisible(false); cardLayout.show(mainContainer, "DIFF"); }
@@ -65,12 +72,11 @@ public class ChessFrame extends JFrame {
     public void showMainMenu() { gameMenuBar.setVisible(false); cardLayout.show(mainContainer, "MENU"); }
     private void switchToGameScreen() { gameMenuBar.setVisible(true); cardLayout.show(mainContainer, "GAME"); }
 
-    // --- GAME LOGIC (UPDATE BoardPanel calls) ---
+    // --- GAME START ---
     public void prepareGameConfig(boolean isSinglePlayer, int difficulty) {
         this.tempIsSinglePlayer = isSinglePlayer;
         this.tempDifficulty = difficulty;
-        gameMenuBar.setVisible(false);
-        cardLayout.show(mainContainer, "BOARD_SELECT");
+        finalizeGameStart(0); // Langsung Default Theme
     }
 
     public void finalizeGameStart(int boardTheme) {
@@ -79,6 +85,7 @@ public class ChessFrame extends JFrame {
         logic.setGameName(tempGameName);
         logic.setSinglePlayer(tempIsSinglePlayer);
         logic.setBotDifficulty(tempDifficulty); 
+        
         boardPanel.setTheme(boardTheme);
         boardPanel.refreshBoard();
         switchToGameScreen();
@@ -93,45 +100,31 @@ public class ChessFrame extends JFrame {
             currentLogic.setGameName(loadedBoard.getGameName());
             currentLogic.setSinglePlayer(loadedBoard.isSinglePlayer());
             currentLogic.setBotDifficulty(loadedBoard.getBotDifficulty());
-            boardPanel.setTheme(0); 
+            
+            boardPanel.setTheme(0);
             boardPanel.refreshBoard();
             switchToGameScreen();
         } else {
-            // PAKE THEME DIALOG
             ThemeDialog.showMessage(this, "ERROR", "Failed to load game file.");
         }
     }
 
-    // --- MENU BAR (UPDATE: Pake ThemeDialog) ---
+    // --- MENU BAR ---
     private JMenuBar createMenuBar() {
         JMenuBar menuBar = new JMenuBar();
         JMenu gameMenu = new JMenu("File");
 
         JMenuItem saveItem = new JMenuItem("Save Game");
         saveItem.addActionListener(e -> {
-            BoardLogic logic = boardPanel.getBoardLogic();
-            String name = logic.getGameName();
-            if(name == null || name.isEmpty()) name = "Untitled";
-            DataManager.saveGame(logic, name);
-            
-            // PAKE THEME DIALOG
+            performSaveAction();
             ThemeDialog.showMessage(this, "GAME SAVED", "Progress successfully saved!");
-            showMainMenu();
         });
         
         JMenuItem backToMenuItem = new JMenuItem("Back to Main Menu");
-        backToMenuItem.addActionListener(e -> {
-            // PAKE THEME DIALOG
-            boolean confirm = ThemeDialog.showConfirm(this, "WARNING", "Unsaved progress will be lost.<br>Return to menu?");
-            if (confirm) showMainMenu();
-        });
+        backToMenuItem.addActionListener(e -> handleExitOrMenu("MENU"));
 
         JMenuItem exitItem = new JMenuItem("Exit to Desktop");
-        exitItem.addActionListener(e -> {
-            // PAKE THEME DIALOG
-            boolean confirm = ThemeDialog.showConfirm(this, "EXIT GAME", "Are you sure you want to quit?");
-            if (confirm) System.exit(0);
-        });
+        exitItem.addActionListener(e -> handleExitOrMenu("EXIT"));
 
         gameMenu.add(saveItem);
         gameMenu.addSeparator();
@@ -140,5 +133,42 @@ public class ChessFrame extends JFrame {
 
         menuBar.add(gameMenu);
         return menuBar;
+    }
+
+    // --- LOGIC SAVE / EXIT / MENU ---
+    private void handleExitOrMenu(String destination) {
+        String title = destination.equals("MENU") ? "BACK TO MENU" : "EXIT GAME";
+        
+        String message = "<html><center>"
+                       + "<b style='font-size:14px'>Save Game?</b>"
+                       + "</center></html>";
+
+        // 0=Cancel, 1=No, 2=Yes
+        int choice = ThemeDialog.showSaveConfirm(this, title, message);
+
+        if (choice == 0) return; // Cancel
+
+        if (choice == 2) { // Yes
+            performSaveAction();
+        }
+
+        // Jika No atau setelah Save (Yes)
+        if (destination.equals("MENU")) {
+            showMainMenu();
+        } else {
+            System.exit(0);
+        }
+    }
+
+    private void performSaveAction() {
+        BoardLogic logic = boardPanel.getBoardLogic();
+        String name = logic.getGameName();
+        // Generate nama unik jika kosong
+        if (name == null || name.trim().isEmpty() || name.equals("Untitled")) {
+            name = "Game_" + System.currentTimeMillis();
+            logic.setGameName(name);
+        }
+        
+        DataManager.saveGame(logic, name);
     }
 }

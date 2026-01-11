@@ -62,7 +62,7 @@ public class MainMenuPanel extends JPanel {
         
         gbc.gridy++;
         gbc.insets = new Insets(60, 0, 0, 0);
-        JLabel creditLabel = new JLabel("Created with Java OOP", SwingConstants.CENTER);
+        JLabel creditLabel = new JLabel("Created by Andrew, Adriel, Wahyu", SwingConstants.CENTER);
         creditLabel.setFont(new Font("SansSerif", Font.PLAIN, 10));
         creditLabel.setForeground(new Color(100, 100, 100));
         add(creditLabel, gbc);

@@ -16,7 +16,6 @@ public abstract class Piece implements Serializable {
         this.y = y;
     }
 
-    // UPDATE PENTING: Tambahkan parameter BoardLogic board
     public abstract boolean isValidMove(int newX, int newY, BoardLogic board);
 
     public String getColor() { return color; }
